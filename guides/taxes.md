@@ -117,6 +117,12 @@ efectiva. Puedes guardar el documento sin contacto. Cualquier retención de IRPF
 con un valor distinto de cero requiere un contacto asignado y válido para la
 operación.
 
+Cuando un producto incluye **Sin IRPF**, esa marca impide que se añada la
+retención predeterminada de la empresa, pero no se copia a la línea creada a
+partir del producto. La línea queda sin retención. Si una línea ya contiene el
+ID al 0%, FacturaDirecta lo conserva en el documento; al generar Facturae no lo
+incluye como impuesto repercutido ni como retención.
+
 ### Categorías funcionales (`category`)
 
 La categoría es lo que controla el tratamiento real del impuesto. Misma

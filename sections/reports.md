@@ -339,7 +339,7 @@ segundos.
 
 | Parámetro | Valores | Por defecto | Significado |
 |---|---|---|---|
-| `startDate`, `endDate` | fecha `YYYY-MM-DD` | año natural en curso | Periodo. El saldo anterior es todo lo anterior a `startDate`, con el asiento de apertura de ese día. |
+| `startDate`, `endDate` | fecha `YYYY-MM-DD` | año natural en curso | Periodo, como máximo de 5 años. El saldo anterior es todo lo anterior a `startDate`, con el asiento de apertura de ese día. |
 | `account` | cuenta o prefijo | | `43` incluye todas las cuentas de clientes y `430000` solo esa cuenta. |
 | `groups` | `1`, `2`, `3`, repetible | | Añade subtotales por los primeros dígitos de la cuenta. |
 | `thirdParty` | id de contacto, producto o banco | | Solo los apuntes de ese tercero, con el criterio del balance. |
@@ -403,9 +403,10 @@ aplicación conectada puede saber de antemano si una empresa lo tiene con
 ## Errores comunes
 
 - `400 Bad Request`: fechas no válidas, también las que no existen como
-  `2026-02-30` (nunca se sustituyen por el periodo por defecto),
-  `startDate` posterior a la fecha final, un periodo de más de 5 años,
-  `compare` y `breakdown` a la vez,
+  `2026-02-30` (nunca se sustituyen por el periodo por defecto), o
+  `startDate` posterior a la fecha final, con el código
+  `report_period_invalid` en `errors[].code`; un periodo de más de 5 años,
+  con `report_period_too_long`; `compare` y `breakdown` a la vez,
   `difference`, `variance` o `total` sin la opción que necesitan, más de
   24 columnas o `thirdPartyDetail` sin `thirdParty`.
 - `403 Forbidden`: la credencial no tiene el scope `accounting:read`, o

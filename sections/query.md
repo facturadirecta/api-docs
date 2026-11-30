@@ -697,9 +697,12 @@ no depende del plan en la API: la decide el scope `accounting:read`.
   'totalBeforeTaxes'?». Algunos sinónimos también tienen sugerencia:
   `taxId`, `nif` o `vat` proponen `fiscalId`. También `compare` y
   `breakdown` a la vez, más de 2 dimensiones, 10 medidas o 10 filtros,
-  un periodo de más de 5 años o de más de 24 tramos, una fecha que no
-  existe, un operador que el filtro no admite, `limit` fuera de 1 a 500 o
-  `limitPerGroup` sin dos dimensiones.
+  un periodo de más de 24 tramos, un operador que el filtro no admite,
+  `limit` fuera de 1 a 500 o `limitPerGroup` sin dos dimensiones. Los
+  errores del periodo llevan su código en `errors[].code`:
+  `report_period_invalid` si una fecha no tiene el formato `YYYY-MM-DD`,
+  no existe o `start` es posterior a `end`, y `report_period_too_long` si
+  el periodo supera los 5 años.
 - `403 Forbidden` (`token_scope_missing`): la credencial no tiene el
   scope de la fuente.
 - `403 Forbidden` (`plan_limit_exceeded`): la consulta pide cifras de
