@@ -229,12 +229,14 @@ La respuesta tiene `meta` (con `category`, `side` y `period`), `items` y
 | `id` | string | Documento que genera los apuntes (`inv_…`, `bil_…`, `par_…`, `tra_…`). |
 | `type` | string | Tipo del documento (`invoice`, `bill`, `payroll`, `transaction`…), o `null` si no se reconoce. |
 | `title` | string | Título del documento. |
+| `contact` | object | Contacto del documento, con su `id` y su `name`: el cliente de una factura, el proveedor de un gasto o el empleado de una nómina. `null` si el documento no tiene contacto, como la mayoría de los apuntes. |
 | `date` | date | Fecha del primer apunte del documento en el periodo. |
 | `amount` | number | Importe que el documento aporta a la categoría, con el signo de su lado. |
 
 Los documentos van de más antiguo a más reciente. Con el `id` puedes
 abrir el documento en su recurso, por ejemplo
-[`GET /{companyId}/invoices/{id}`](./invoices.md).
+[`GET /{companyId}/invoices/{id}`](./invoices.md), y con `contact.id`, el
+contacto en [`GET /{companyId}/contacts/{id}`](./contacts.md).
 
 ### Ejemplo
 
@@ -254,7 +256,7 @@ curl "https://app.facturadirecta.com/api/$COMPANY_ID/reports/resultsDetail?categ
     "generatedAt": "2025-12-31T10:00:00.000Z"
   },
   "items": [
-    { "id": "<id-cobro>", "type": "transaction", "title": "Cobro en dólares", "date": "2025-04-01", "amount": 1200 }
+    { "id": "<id-cobro>", "type": "transaction", "title": "Cobro en dólares", "contact": null, "date": "2025-04-01", "amount": 1200 }
   ],
   "pagination": { "limit": 25, "offset": 0, "total": 1 }
 }
