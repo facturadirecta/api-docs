@@ -205,7 +205,15 @@ Los recursos exponen un parámetro `sortBy` cuando soportan ordenación
 explícita. Los valores admitidos dependen del recurso y se documentan en
 su página. Sin `sortBy`, cada recurso aplica un orden por defecto razonable
 (habitualmente fecha descendente para documentos, alfabético para
-catálogos).
+catálogos). Ese orden también es estable.
+
+Una ordenación siempre termina en un identificador único. En los listados
+de recursos, la API completa los criterios indicados en `sortBy` con la
+fecha de creación y el identificador, usando la dirección del primer
+criterio. Por eso, si inviertes todos los criterios explícitos, también se
+invierten los desempates y obtienes exactamente la lista anterior al
+revés. En los extractos bancarios, ordenar por fecha conserva además el
+orden que el banco dio a los movimientos de ese día.
 
 En el patrón de cursor, los eventos de webhook tienen un orden fijo:
 `created_at` descendente, sin `sortBy`. La actividad y las versiones
@@ -224,5 +232,7 @@ admiten `sortBy=-timestamp` (por defecto, lo más reciente primero) y
   siguiente sesión: no recorras todo el historial cada vez.
 - **Comprueba `pagination.total` antes de paginar** en el patrón A; si
   es pequeño, una sola petición basta.
-- **No asumas orden estable** en el patrón A si no envías `sortBy`. Si
-  necesitas consistencia entre páginas, fíjalo explícitamente.
+- **Puedes paginar con un orden estable** tanto con el orden predeterminado
+  como con `sortBy`: la API añade siempre los desempates necesarios. Usa
+  `sortBy` cuando necesites un criterio concreto, no para evitar cambios
+  arbitrarios entre páginas.
