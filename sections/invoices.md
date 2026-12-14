@@ -87,7 +87,7 @@ Los campos de `main` más importantes para crear una factura:
 | `installments` | No | Calendario de vencimientos múltiples; cada elemento contiene `date`, `amount` y `currency`. |
 | `currency` | Sí | ISO 4217. |
 | `exchangeRate` | No | Tipo de cambio a la moneda de la empresa. Si no lo envías, se toma el de la fecha de la factura (`date`). En la moneda de la empresa es siempre 1. |
-| `docNumber` | Sí | `{ series: "...", number?: N }`. Si omites `number`, se asigna automáticamente. |
+| `docNumber` | Sí | `{ series: "...", number?: N, formatted?: "..." }`. Si omites `number`, se asigna automáticamente. `number` debe ser un entero y no puede superar `9000000000000000`. En una factura externa, `formatted` permite conservar el número completo original; en las demás facturas se ignora y se calcula. |
 | `fiscalPosition` | Sí | Régimen tributario aplicable. Determina los impuestos disponibles. |
 | `lines` | Sí | Array de líneas (ver más abajo). |
 | `theme` | No | ID de la plantilla de impresión. Si se omite, se usa la plantilla de la serie o la predeterminada de la empresa. Obtenible con [`GET /settings/themes`](./settings.md#lista-de-plantillas). |
@@ -275,6 +275,13 @@ campos calculados se generan en el servidor).
   basándose en el último número emitido para esa serie ese año. La
   serie controla además la sustitución de `##`/`####` por el año
   (ver [settings](./settings.md#lista-de-series-de-numeración)).
+- En una factura externa (`main.external: true`), puedes enviar
+  `docNumber.formatted` para conservar el número completo tal como aparece en
+  el documento original, incluidos prefijos, separadores y ceros iniciales.
+  Admite hasta 60 caracteres y debe contener la serie formateada y el número
+  secuencial, delante o detrás, juntos o separados solo por caracteres no
+  numéricos. Sin serie, el número debe aparecer como un grupo de cifras propio.
+  En una factura no externa, la API ignora este campo y calcula el formato.
 - Si **omites `draft`**, se aplica el valor por defecto de la
   empresa (`sales.newInvoiceMode`, ver
   [settings](./settings.md)), que puede ser `final`: la factura
@@ -297,6 +304,11 @@ campos calculados se generan en el servidor).
   calcula a partir del contacto y de sus datos fiscales. Las facturas
   sustitutivas y las facturas con IRPF sí requieren contacto; Facturae y
   FACe también necesitan un cliente identificado.
+- `main.date` no puede ser igual ni anterior a la **fecha de bloqueo de
+  la contabilidad** (`content.accounting.lockDate` de
+  [`GET /{companyId}/settings/company`](./settings.md)): la respuesta es
+  `400` con el código `accounting_period_locked` en `errors[0].code`. Ver
+  [Periodo contable bloqueado](../guides/errors.md#periodo-contable-bloqueado).
 
 **Parámetros globales aceptados:** `accept-version`.
 
@@ -392,15 +404,18 @@ curl -s -H "Authorization: Bearer $ACCESS_TOKEN" \
 
 `PUT /{companyId}/invoices/{id}` reemplaza el `content` de la
 factura. Las líneas se reemplazan por las que envíes y los campos opcionales que no envíes se
-eliminan. Los campos obligatorios que no envíes conservan su valor, igual que `docNumber`
-y `meta`, que no cambian. Lo que FacturaDirecta rellena al crear (`account`, `dueDate`,
-`fiscalPosition`, `theme`…) se rellena igual al actualizar si no lo envías. Si no envías
-`exchangeRate`, se conserva el anterior mientras no cambien ni la moneda ni la fecha; si
-cambia alguna de las dos, se toma el tipo de cambio de la nueva fecha.
+eliminan. Los campos obligatorios que no envíes conservan su valor. `meta` tampoco cambia.
+Lo que FacturaDirecta rellena al crear (`account`, `dueDate`, `fiscalPosition`, `theme`…)
+se rellena igual al actualizar si no lo envías. Si no envías `exchangeRate`, se conserva el
+anterior mientras no cambien ni la moneda ni la fecha; si cambia alguna de las dos, se toma
+el tipo de cambio de la nueva fecha.
 
 **Reglas relevantes:**
 
-- `docNumber` **inmutable** una vez asignado.
+- `docNumber.series` y `docNumber.number` son **inmutables** una vez
+  asignados. En una factura externa sí puedes actualizar `docNumber.formatted`
+  para corregir su formato visible, con las mismas reglas de coherencia y
+  longitud que al crearla.
 - Pasar `main.voided=true` **anula** la factura (ver
   [Anular](#anular-factura)).
 - Si la factura ya tiene un registro de alta VeriFactu, el primer
@@ -424,6 +439,11 @@ cambia alguna de las dos, se toma el tipo de cambio de la nueva fecha.
 - Si la factura tiene metadatos de TicketBAI ya enviados, algunos
   cambios disparan reemisión o anulación + nueva emisión. Ver la
   [guía de TicketBAI](../guides/ticketbai.md).
+- Una factura con fecha igual o anterior a la **fecha de bloqueo de la
+  contabilidad** no se puede modificar ni anular, y tampoco se puede
+  llevar a una fecha así. La respuesta es `400` con el código
+  `accounting_period_locked` en `errors[0].code`. Ver
+  [Periodo contable bloqueado](../guides/errors.md#periodo-contable-bloqueado).
 
 **Parámetros globales aceptados:** `accept-version`.
 
@@ -467,10 +487,40 @@ conserva con `archived: true` y desaparece de los listados (ver siguiente secci�
 - Solo se pueden borrar facturas **no contabilizadas** (típicamente
   en `draft`). Si la factura ya generó asientos contables, el borrado
   fallará: usa **anulación** en su lugar.
+- Una factura con fecha igual o anterior a la **fecha de bloqueo de la
+  contabilidad** no se puede borrar. La fecha de bloqueo es
+  `content.accounting.lockDate` de
+  [`GET /{companyId}/settings/company`](./settings.md) y la cambia la
+  empresa en sus ajustes. La respuesta es `400` con el código
+  `accounting_period_locked` en `errors[0].code`.
+- Una factura que el cliente está pagando desde su enlace no se puede
+  borrar mientras el pago no acaba: el dinero llegaría sin factura. La
+  respuesta es `409` con el código en `errors[0].code`:
+  - `portal_payment_awaiting_confirmation`: el cliente ya ha pagado y la
+    pasarela aún no lo ha confirmado (un adeudo SEPA tarda unos días), o
+    el pago ya se ha confirmado y se está registrando en la factura.
+  - `portal_payment_checkout_open`: el cliente tiene abierta la página de
+    pago y no se ha podido cerrar. Un Checkout de Stripe abierto se cierra
+    antes de borrar la factura y el borrado sigue: el cliente ya no puede
+    pagar con él.
 - El borrado es **lógico y recuperable** (`archived = true`); la factura
   no se elimina físicamente y desaparece de los listados.
 
-**Parámetros globales aceptados:** `accept-version`.
+**Parámetros de query:**
+
+- **`ifNoPayments`** (opcional, booleano). Con `true`, la factura solo
+  se borra si no tiene ningún pago anotado, tampoco uno parcial o uno
+  anotado a mano. Si tiene alguno, la respuesta es `409` con el código
+  `invoice_has_payments` en `errors[0].code` y la factura no se borra.
+  Por defecto, `false`: los pagos no impiden borrarla.
+
+Usa `ifNoPayments=true` cuando borres una factura que crees sin cobrar
+(por ejemplo, una cuota que ya no toca): aunque releas la factura antes,
+alguien puede anotar un cobro entre tu lectura y el borrado, y el `409`
+lo evita. Si recibes `invoice_has_payments`, consulta la factura y decide
+qué hacer con su cobro.
+
+**Parámetros globales aceptados:** `accept-version`, `Idempotency-Key`.
 
 ###### Copy as cURL
 
@@ -478,6 +528,45 @@ conserva con `archived: true` y desaparece de los listados (ver siguiente secci�
 curl -s -H "Authorization: Bearer $ACCESS_TOKEN" -X DELETE \
   "https://app.facturadirecta.com/api/$COMPANY_ID/invoices/inv_4a9c2e58-3b1f-4d6a-8e2c-7f1a9b3d5c4e"
 ```
+
+Solo si no tiene pagos:
+
+```shell
+curl -s -H "Authorization: Bearer $ACCESS_TOKEN" -X DELETE \
+  "https://app.facturadirecta.com/api/$COMPANY_ID/invoices/inv_4a9c2e58-3b1f-4d6a-8e2c-7f1a9b3d5c4e?ifNoPayments=true"
+```
+
+Respuesta si la factura tiene algún pago:
+
+```json
+{
+  "statusCode": 409,
+  "message": "La factura tiene pagos y se ha pedido borrarla solo si no tiene ninguno.",
+  "errors": [
+    {
+      "message": "La factura tiene pagos y se ha pedido borrarla solo si no tiene ninguno.",
+      "code": "invoice_has_payments"
+    }
+  ]
+}
+```
+
+Respuesta si la factura cae en el periodo bloqueado:
+
+```json
+{
+  "statusCode": 400,
+  "message": "No se ha podido borrar el documento porque está bloqueado",
+  "errors": [
+    {
+      "message": "No se ha podido borrar el documento porque está bloqueado",
+      "code": "accounting_period_locked"
+    }
+  ]
+}
+```
+
+Usa `errors[0].code`, no el texto, para reconocer este caso.
 
 ## Actualizar etiquetas
 
@@ -674,7 +763,9 @@ Detalle de la entrega (HMAC, reintentos, formato) en
   normalmente, pero **no la envía a TicketBAI ni VeriFactu**. Es el
   modo apropiado para registrar facturas históricas o las emitidas
   con otro software fiscal, pero **no** para evitar la obligación
-  electrónica.
+  electrónica. Si el número original tiene prefijos, separadores o ceros
+  significativos, consérvalo en `main.docNumber.formatted`; mantén en
+  `series` y `number` la serie y el correlativo que contiene ese texto.
 - **Rectificativas y sustitutivas**: cada una tiene su flujo
   específico. Las rectificativas se crean con el CRUD normal
   marcando `correctedInvoice` y la serie apropiada; las sustitutivas
@@ -700,6 +791,9 @@ Sirven para ver qué se cambió y recuperar datos: ver
   - `main.exchangeRate <= 0`.
   - `main.docNumber.series` no presente en
     `settings.numbering.invoice`.
+  - `main.docNumber.number` no es entero o supera el máximo permitido.
+  - `main.docNumber.formatted` de una factura externa no contiene de forma
+    coherente la serie y el número secuencial, o supera su longitud máxima.
   - `line.tax` con un `TaxId` que no está en el catálogo de
     impuestos de venta de la empresa.
 - `400` en `POST /payments` — el array contiene más de un pago sin
@@ -707,6 +801,10 @@ Sirven para ver qué se cambió y recuperar datos: ver
 - `400` en `POST /invoices/substitution` — alguna restricción no se
   cumple (factura no simplificada, monedas distintas, ya
   sustituida...).
+- `400` con `code: accounting_period_locked` en `POST /invoices`,
+  `PUT /invoices/{id}` y `DELETE /invoices/{id}` — la factura tiene, o
+  tendría con el cambio, fecha igual o anterior a la fecha de bloqueo de
+  la contabilidad.
 - `404 Not Found` — factura inexistente o borrada.
 - `409 Conflict` — intento de borrar una factura ya contabilizada.
   Anula en su lugar.
