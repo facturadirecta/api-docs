@@ -132,6 +132,55 @@ Estos errores vienen como `400` o `409` (según el caso) con un `message`
 descriptivo. Cuando el mensaje incluye datos relevantes (ID de documento
 bloqueante, valor duplicado), se devuelven en campos adicionales del JSON.
 
+### Periodo contable bloqueado
+
+Un documento contable con fecha igual o anterior a la fecha de bloqueo de
+la contabilidad no se puede crear, modificar, anular ni borrar, y un
+documento abierto no se puede llevar a una fecha así. Es el caso de las
+[facturas](../sections/invoices.md), las [facturas de compra](../sections/bills.md) y las
+[nóminas](../sections/payrolls.md). La fecha de bloqueo es
+`content.accounting.lockDate` de
+[`GET /{companyId}/settings/company`](../sections/settings.md) y la cambia la
+empresa en sus ajustes. La respuesta es `400` con el código
+`accounting_period_locked`.
+
+Al crear o modificar, el mensaje incluye la fecha de bloqueo con el formato
+de fecha de la empresa e `id: "date"` señala el campo:
+
+```json
+{
+  "statusCode": 400,
+  "message": "Los documentos con fecha igual o anterior a 31-12-2025 están bloqueados para evitar errores. Puedes cambiar esta fecha en Ajustes de empresa->Avanzado.",
+  "id": "date",
+  "errors": [
+    {
+      "message": "Los documentos con fecha igual o anterior a 31-12-2025 están bloqueados para evitar errores. Puedes cambiar esta fecha en Ajustes de empresa->Avanzado.",
+      "id": "date",
+      "code": "accounting_period_locked"
+    }
+  ]
+}
+```
+
+Al borrar:
+
+```json
+{
+  "statusCode": 400,
+  "message": "No se ha podido borrar el documento porque está bloqueado",
+  "errors": [
+    {
+      "message": "No se ha podido borrar el documento porque está bloqueado",
+      "code": "accounting_period_locked"
+    }
+  ]
+}
+```
+
+Usa `errors[].code`, no el texto, para reconocer este caso. Los
+presupuestos, pedidos, órdenes de compra y albaranes no miran la fecha de
+bloqueo.
+
 ## Errores de autenticación y autorización (`401`, `403`)
 
 - **`401`** — el token o la API key son rechazados antes de evaluar
