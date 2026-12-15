@@ -45,7 +45,8 @@ Un método de pago puede ser:
   propio mandato de domiciliación.
 
 El filtro `includeGlobal` en la lista permite incluir o excluir los
-globales del resultado.
+globales del resultado. Si la lista se consulta sin `contact` ni
+`includeGlobal`, devuelve los métodos globales de la empresa.
 
 ## Tipos: manual y SEPA
 
@@ -153,7 +154,9 @@ empresa, paginados.
 - **`contact`** — ID de contacto. Si se indica, solo devuelve métodos
   asociados a ese contacto.
 - **`includeGlobal`** — `true`/`false` para incluir métodos globales de
-  la empresa (sin contacto) en el resultado.
+  la empresa (sin contacto) en el resultado. Si no se indican ni
+  `contact` ni `includeGlobal`, la lista devuelve esos métodos globales.
+  Con `includeGlobal=false` y sin `contact`, devuelve una lista vacía.
 - **`sortBy`** — campo de orden.
 
 **Parámetros globales aceptados:**
