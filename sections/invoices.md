@@ -729,8 +729,11 @@ Eventos que emite el recurso:
   expuesta hoy por API pública; reservada para procesos internos).
 - **`invoice.sent`** — envío por email completado.
 - **`invoice.voided`** — anulación.
-- **`invoice.verifactu_sent`** — envío exitoso a AEAT confirmado.
-  Ver [VeriFactu](../guides/verifactu.md).
+- **`invoice.verifactu_sent`** — resultado individual de cada intento de
+  procesamiento por AEAT, tanto si acepta la factura como si la acepta con
+  errores, la rechaza o se produce un error inesperado durante el envío.
+  Consulta `data.object.verifactu_result` para distinguir el resultado. Ver
+  [VeriFactu](../guides/verifactu.md).
 
 > No existen eventos `invoice.ticketbai_*`. Para TicketBAI, el
 > estado se consulta en `meta.ticketbai` del documento. Ver
