@@ -295,12 +295,15 @@ AEAT es inmediato tras guardar la factura definitiva:
 3. Se firma el XML con el certificado de la empresa.
 4. Se envía al endpoint SOAP correspondiente (producción o
    preproducción según configuración).
-5. Si AEAT responde OK, el registro se considera aceptado y se
-   dispara el webhook `invoice.verifactu_sent`.
+5. Por cada resultado individual de AEAT se dispara el webhook
+   `invoice.verifactu_sent`. También se dispara si se produce un error
+   inesperado durante el envío. El evento no implica por sí solo que AEAT haya
+   aceptado el registro: comprueba `data.object.verifactu_result`.
 
-Para facturas en `mode_no_verifactu`, los pasos 1-3 son los mismos
-pero **no hay paso 5**: el registro queda guardado localmente con
-su huella, listo para que AEAT lo consulte cuando lo requiera.
+Para facturas en `mode_no_verifactu`, los pasos 1-3 son los mismos, pero no se
+realiza el envío ni se emiten estos webhooks de resultado. El registro queda
+guardado localmente con su huella, listo para que AEAT lo consulte cuando lo
+requiera.
 
 ### Rate limit
 
@@ -353,18 +356,73 @@ Cuando una factura se anula con `PUT /invoices/{id}` enviando
 
 ## Webhooks
 
-VeriFactu dispone de **dos eventos** relacionados:
+Junto al evento general `invoice.created`, VeriFactu dispone de **dos eventos
+específicos**:
 
 | Evento | Cuándo se emite |
 |---|---|
 | `invoice.created` (general) | Al crear cualquier factura, incluido el caso VeriFactu. No es específico de VeriFactu. |
-| **`invoice.verifactu_sent`** | Cuando AEAT confirma el alta de una factura concreta (solo en `mode_verifactu`). |
-| **`verifactu_batch.sent`** | Cuando AEAT confirma el envío de un **lote de eventos** del sistema (eventos de facturación, sumarios periódicos). No corresponde a una factura individual. |
+| **`invoice.verifactu_sent`** | Por cada resultado individual de AEAT para un alta o una anulación en `mode_verifactu`, y por cada error inesperado durante el intento. |
+| **`verifactu_batch.sent`** | Con cada intento de envío de un lote a AEAT, tanto si AEAT responde como si el envío falla. No corresponde a una factura individual. |
 
-A diferencia de TicketBAI (que no emite webhooks específicos),
-VeriFactu sí permite a tu integración reaccionar a la confirmación
-de AEAT sin polling. Detalles del formato de entrega (firma HMAC,
-reintentos) en [Webhooks](../sections/webhooks.md).
+A diferencia de TicketBAI (que no emite webhooks específicos), VeriFactu
+permite a tu integración reaccionar a cada resultado sin polling. Detalles del
+formato de entrega (firma HMAC, reintentos) en [Webhooks](../sections/webhooks.md).
+
+### Resultado individual: `invoice.verifactu_sent`
+
+El snapshot de la factura está en `data.object`. Dentro de él,
+`verifactu_result` contiene el resultado del intento:
+
+| Campo | Significado |
+|---|---|
+| `tipoOperation` | Operación procesada: `alta` o `anulacion`. |
+| `estadoRegistro` | Resultado devuelto por AEAT: `Correcto` (aceptado), `AceptadoConErrores` (aceptado con errores) o `Incorrecto` (rechazado). No aparece si el envío falla antes de obtener el resultado. |
+| `codigoErrorRegistro` | Código de AEAT, cuando aplica. |
+| `descripcionErrorRegistro` | Descripción de AEAT, cuando aplica. |
+| `unexpectedError` | Error inesperado del envío. Cuando aparece, no hay `estadoRegistro` porque el intento no produjo un resultado individual utilizable. |
+
+Filtra por `data.object.verifactu_result.estadoRegistro` para distinguir una
+aceptación de un rechazo. La presencia del evento no confirma la aceptación.
+
+Este ejemplo muestra el payload relevante de un alta rechazada. Los valores
+entre `< >` son ilustrativos:
+
+```json
+{
+  "id": "whe_<uuid>",
+  "type": "invoice.verifactu_sent",
+  "object_type": "invoice",
+  "created": 1715616000,
+  "livemode": true,
+  "company_id": "com_<uuid>",
+  "data": {
+    "object": {
+      "uuid": "inv_<uuid>",
+      "type": "invoice",
+      "verifactu_result": {
+        "tipoOperation": "alta",
+        "estadoRegistro": "Incorrecto",
+        "codigoErrorRegistro": "<codigo-error-aeat>",
+        "descripcionErrorRegistro": "<descripcion-error-aeat>"
+      }
+    }
+  }
+}
+```
+
+Los fallos de red sin respuesta de AEAT se reintentan un número limitado de
+veces. Cada intento fallido genera un evento con `unexpectedError`. Si un
+reintento posterior obtiene respuesta, genera otro evento con
+`estadoRegistro`. Otros errores inesperados, como un fallo al procesar una
+respuesta ya recibida, no se reintentan automáticamente.
+
+### Resultado del lote: `verifactu_batch.sent`
+
+El resultado global está en `data.object`. Si AEAT responde, `estadoEnvio`
+puede ser `Correcto`, `ParcialmenteCorrecto` o `Incorrecto`. Si el envío falla
+antes de completar la respuesta, aparece `error` en su lugar. Usa
+`invoice.verifactu_sent` para conocer el resultado de cada factura del lote.
 
 ## Coexistencia con TicketBAI
 
@@ -398,12 +456,11 @@ asumas la misma información: en unas facturas tendrás
   QR en su propio PDF y elige hardcodear la URL `ValidarQR`,
   fallará para facturas en `mode_no_verifactu`. Lee siempre
   `meta.verifactu.qrUrl`.
-- **No esperar al `invoice.verifactu_sent` antes de considerar
-  enviada**: la respuesta del POST/PUT de la factura te confirma
-  que el alta se ha registrado **localmente y se ha despachado**.
-  La confirmación firmada de AEAT llega después en
-  `invoice.verifactu_sent`. Si tu lógica depende de "AEAT lo tiene",
-  espera al webhook.
+- **Interpretar `invoice.verifactu_sent` como una aceptación**: el evento
+  también llega para registros aceptados con errores, rechazados y fallos del
+  envío. Comprueba `data.object.verifactu_result.estadoRegistro`. Considera el
+  registro aceptado solo con `Correcto` o `AceptadoConErrores`; si aparece
+  `unexpectedError`, todavía no hay un resultado de AEAT.
 - **Cambiar manualmente `meta.verifactu`**: es read-only; el
   servidor lo regenera al guardar. Cualquier cambio se descarta.
 
