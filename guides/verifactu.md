@@ -255,8 +255,8 @@ con la información operativa. Es **read-only**.
 | `registroAnulacionXml` | XML literal del registro de anulación. |
 | `mode` | `mode_verifactu` o `mode_no_verifactu`. Determina cómo se envió/registró el alta. |
 | `modeAnulacion` | Igual que `mode` pero para el registro de anulación. |
-| `qrUrl` | URL completa del código QR que debe aparecer en la representación impresa de la factura. |
-| `qr` | Datos codificados del QR (útil para regenerar imagen con tu propia librería QR). |
+| `qrUrl` | URL de verificación en la sede de AEAT que codifica el código QR de la representación impresa de la factura. |
+| `qr` | Imagen del código QR ya generada: un PNG en data URL (`data:image/png;base64,…`) de 196 px con nivel de corrección de errores M. Se puede usar directamente como `src` de una etiqueta `<img>`. |
 
 > `registroAlta` y `registroAnulacion` son **objetos abiertos**
 > (`additionalProperties: true`): siguen el contrato de AEAT, que
@@ -267,22 +267,34 @@ con la información operativa. Es **read-only**.
 
 Cada factura emitida con VeriFactu **debe llevar un código QR
 impreso** que permite a un comprador (o a AEAT) verificar la
-factura. El servidor genera la URL y los datos en
-`meta.verifactu.qrUrl` y `meta.verifactu.qr`.
+factura. El servidor genera las dos cosas al registrar el alta:
 
-La URL apunta a la sede de AEAT. **Cuál de las dos URLs depende del
-modo**:
+- `meta.verifactu.qrUrl`: la URL de verificación que codifica el QR.
+- `meta.verifactu.qr`: la imagen del QR ya generada a partir de esa
+  URL, un PNG en data URL (`data:image/png;base64,…`).
+
+Si tu integración renderiza PDFs propios, puedes incrustar la imagen
+de `qr` tal cual. Si prefieres generar el QR con tu propia librería
+(otro tamaño, formato vectorial), codifica el texto de `qrUrl`, no el
+de `qr`.
+
+La URL apunta a la sede de AEAT y solo lleva cuatro parámetros: `nif`
+(NIF del emisor), `numserie` (serie y número de la factura), `fecha`
+(fecha de expedición, `DD-MM-AAAA`) e `importe` (importe total). No
+lleva firmas ni huellas. **El endpoint depende del modo** en el que se
+registró el alta:
 
 | Modo de la factura | URL del QR |
 |---|---|
 | `mode_verifactu` | `https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQR?...` |
 | `mode_no_verifactu` | `https://www2.agenciatributaria.gob.es/wlpl/TIKE-CONT/ValidarQRNoVerifactu?...` |
 
-Los entornos de **preproducción** usan `prewww2.aeat.es` con el
-mismo patrón de path. Si tu integración renderiza PDFs propios y no
-usa nuestro generador, **respeta la URL tal cual** te llega en
-`qrUrl`: el QR contiene parámetros firmados/hashados que no puedes
-reconstruir.
+Las empresas que envían al entorno de **preproducción** de AEAT usan
+`https://prewww2.aeat.es/wlpl/TIKE-CONT/` con el mismo path. Aunque
+podrías montar la URL con los datos de la factura, **usa `qrUrl` tal
+cual** te llega: ya trae el endpoint correcto para el modo y el
+entorno de esa factura, y los valores con el formato y la codificación
+que espera AEAT.
 
 ## Envío a AEAT
 

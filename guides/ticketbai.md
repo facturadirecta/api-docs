@@ -122,7 +122,8 @@ con la información operativa. Es **read-only**: tu integración
 | `diputacionForal` | `Araba` / `Bizkaia` / `Gipuzkoa` (ver tabla más arriba). |
 | `mustBeSent` | Campo obsoleto conservado por compatibilidad. Siempre vale `false`; no indica si existe un envío pendiente. |
 | `sent` | Campo de compatibilidad. En los documentos procesados por el flujo actual permanece en `false`; no indica el resultado del envío. |
-| `qrUrl`, `qr` | URL y datos del código QR que debe aparecer en la representación impresa. |
+| `qrUrl` | URL de consulta de la diputación foral que codifica el código QR de la representación impresa. Incluye el identificador TicketBAI y un código de control (`cr`) calculado sobre la propia URL: úsala tal cual, sin reconstruirla. |
+| `qr` | Imagen del código QR ya generada a partir de `qrUrl`: un PNG en data URL (`data:image/png;base64,…`) de 196 px con nivel de corrección de errores M. Para generar el QR con tu propia librería, codifica `qrUrl`. |
 | `xml` | XML de **alta** firmado y enviado a TicketBAI. |
 | `encadenamientoFactura` | Referencia a la factura inmediatamente anterior en la cadena (ver siguiente sección). |
 
