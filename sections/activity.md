@@ -173,7 +173,8 @@ lista completa está en el openapi). Los más habituales:
   cobrado por el portal una factura provisional que no se ha podido
   emitir.
 - **Usuarios y empresa:** `access` (entrada de un usuario),
-  `updateSettings`, `leaveCompany`.
+  `updateSettings`, `leaveCompany` y `companyDataTransfer` (traspaso de datos
+  entre empresas).
 - **Bancos:** `bankSync`, `bankSyncWarning` (`subtype` indica el canal:
   `psd2` para la conexión automática con el banco y `paymentGateway` para
   las pasarelas de pago).
