@@ -142,7 +142,17 @@ contabilidad. Útil cuando el cobro o pago ya está registrado en la BD
 **Notas:**
 
 - Tras la conciliación, `state` pasa a `reconciled`.
-- El asiento debe tener un importe compatible con el del statement.
+- El asiento debe tener un apunte en el banco del statement (con
+  `document` igual al ID del banco) por el importe del movimiento.
+- Si el statement ya está conciliado con otro asiento, la operación
+  responde `409` y no lo cambia. Para pasarlo a otro asiento,
+  [desconcílialo](#desconciliar) antes.
+- Un asiento corresponde a **un solo movimiento de cada banco**: si ya
+  está conciliado con otro statement del mismo banco, la operación
+  responde `409`. Un traspaso entre dos bancos propios se concilia con
+  un statement en cada banco.
+- Repetir la conciliación con el mismo asiento responde `200` y no
+  cambia nada.
 
 **Parámetros globales aceptados:** `accept-version`.
 
@@ -380,11 +390,15 @@ curl -s -H "Authorization: Bearer $ACCESS_TOKEN" -X DELETE \
 - `400 ValidationError` — en `reconcileWithNewTransaction` con
   `document`, el documento es un borrador, no tiene saldo pendiente o
   el sentido del movimiento (ingreso o cargo) no corresponde a su saldo.
-- `400 ValidationError` — `transactionId` apunta a un asiento con
-  importe incompatible con el statement.
-- `404 Not Found` — `transactionId` no existe en la empresa.
-- `409 Conflict` — intento de conciliar un statement que ya está
+- `400` — al conciliar con un asiento existente, `transactionId` no
+  existe en la empresa, está borrado, no tiene ningún apunte en el
+  banco del statement o su importe no coincide con el del movimiento.
+- `400` — al conciliar creando un asiento nuevo, el statement ya está
   conciliado. Desconcilia primero.
+- `404 Not Found` — el statement no existe en la empresa.
+- `409 Conflict` — al conciliar con un asiento existente, el statement
+  ya está conciliado con otro asiento, o el asiento ya está conciliado
+  con otro statement del mismo banco. Desconcilia primero.
 
 Ver [Errores y validaciones](../guides/errors.md) para el formato
 general.
