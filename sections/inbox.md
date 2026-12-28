@@ -73,11 +73,21 @@ escaneo se encola al momento.
 ### Buzón por correo (`source: inbox`)
 
 Cada empresa puede activar una **dirección de correo exclusiva** (del tipo
-`nombre-a1b2c3d4e5@inbox.facturadirecta.com`). Cualquier correo que llegue
-a ella crea un item por cada adjunto (facturas de compra, tickets o nóminas
-en PDF, imagen o Facturae) y además guarda el cuerpo del mensaje como un
-PDF adicional, marcado con `contentSubtype: inboxEmailBody`. Es la vía
-pensada para que el usuario reenvíe lo que recibe de sus proveedores.
+`nombre-a1b2c3d4e5@inbox.facturadirecta.com`). Los PDF, Facturae y fotografías
+JPG de tamaño suficiente crean un item por documento. Si el correo no trae uno
+de esos documentos pero sí texto, el cuerpo se convierte en el documento
+principal y los demás adjuntos se conservan detrás. Si no trae texto, cada
+adjunto crea su propio item, sea cual sea su formato o tamaño. Un correo sin
+texto ni adjuntos se ignora.
+
+El cuerpo original se guarda como adjunto con
+`contentSubtype: inboxEmailBody`. Cuando el correo no trae un PDF, Facturae o
+JPG grande, el cuerpo también se convierte a PDF y pasa a ser el archivo
+principal. Si la conversión rechaza el contenido, el HTML o texto original
+queda como principal para que se pueda descargar. Cuando el correo ya trae
+uno de esos documentos, su cuerpo se conserva como adjunto sin convertirlo.
+Es la vía pensada para que el usuario reenvíe lo que recibe de sus
+proveedores.
 
 Lo que una integración o un agente debe saber:
 
