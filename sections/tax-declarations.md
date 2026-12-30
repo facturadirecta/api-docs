@@ -50,11 +50,10 @@ distintos:
   y número de adjuntos. Es el contrato de la API: sus campos no cambian
   de significado y solo se añaden.
 - **Las casillas** (`boxes`) y los **registros por tercero** (`records`)
-  siguen el **diseño de registro de la AEAT** que indica `formVersion`.
-  Para una `formVersion` dada el conjunto de claves no cambia nunca; cuando
-  la AEAT publica un diseño nuevo, los modelos generados a partir de
-  entonces llevan otra `formVersion` y pueden traer casillas nuevas o
-  dejar de traer alguna. Trata las claves como un conjunto abierto.
+  siguen el **diseño de registro de la AEAT** que corresponde a `formVersion`.
+  Una versión distinta puede indicar otro diseño o un cambio en el cálculo
+  que no altera las casillas. Cuando cambia el diseño, pueden aparecer o
+  desaparecer claves. Trata las claves como un conjunto abierto.
 
 Los valores de `form`, `kind`, `status`, `origin` y
 `result.declarationType` son **enums abiertos**: tu integración debe
@@ -105,7 +104,7 @@ el listado solo aparecen con `related=boxes`.
 | `fiscalPeriod` | string \| null | Trimestre (`1T`…`4T`), mes (`01`…`12`) o pago fraccionado del 202 (`1P`…`3P`). `null` en los modelos anuales. |
 | `periodStart`, `periodEnd` | date | Primer y último día del periodo declarado. En los anuales y en el 202, el ejercicio entero. |
 | `generatedAt` | date-time \| null | Momento en que se calcularon las casillas. Si el usuario regenera el modelo, cambia. |
-| `formVersion` | string | Diseño de registro de la AEAT aplicado, por ejemplo `303_e26v101`. Ver [las versiones por modelo](#versiones-del-diseño-de-registro). |
+| `formVersion` | string | Versión del modelo según su periodo, por ejemplo `303_e26v101`. Ver [las versiones por modelo](#versiones-del-diseño-de-registro). |
 | `result` | objeto | `amount`: resultado de la autoliquidación en `currency` (positivo a ingresar, negativo a compensar o devolver; `null` en las informativas). `declarationType`: código de la AEAT del tipo de declaración, cuando el modelo lo tiene. |
 | `status` | string | Hoy siempre `generated`: FacturaDirecta no registra la presentación. Enum abierto: llegarán otros valores (como `filed`) sin cambio de versión de la API. |
 | `filing` | objeto \| null | Datos de presentación (fecha, CSV, NRC, canal). Hoy nada los registra y vale siempre `null`; el campo existe para que el contrato no cambie cuando se registren. |
@@ -167,22 +166,28 @@ mismo cuidado.
 
 ### Versiones del diseño de registro
 
-`formVersion` identifica el diseño de registro de la AEAT con el que se
-generó el modelo y, por tanto, qué casillas tiene. Se elige por la fecha
-del modelo (el último día de su periodo) y se queda fijo en el documento
-guardado. Los valores actuales, del más reciente al más antiguo:
+FacturaDirecta determina `formVersion` por la fecha del modelo (el último
+día de su periodo). Los valores actuales, del más reciente al más antiguo:
 
 | Modelo | `formVersion` |
 |---|---|
-| 303 | `303_e26v101` (desde 2026), `303_e25v102` (2025), `303_e24v201` (desde el 4T de 2024), `303_e24v201_3T` (3T de 2024), `303_e23`, `303_e22`, `303_e21v200` (desde el 3T de 2021), `303_e21v103`, `303_e19v10_10`, `303_e18v10_20`, `303_e18v10_10`, `303_e17v20_04`, `303_e15v32` |
+| 303 | `303_e27v100` (desde 2027), `303_e26v101` (2026), `303_e25v102` (2025), `303_e24v201` (desde el 4T de 2024), `303_e24v201_3T` (3T de 2024), `303_e23`, `303_e22`, `303_e21v200` (desde el 3T de 2021), `303_e21v103`, `303_e19v10_10`, `303_e18v10_20`, `303_e18v10_10`, `303_e17v20_04`, `303_e15v32` |
 | 390 | `390_2026`, `390_2025`, `390_2024`, `390_2023`, `390_2022`, `390_2021`, `390_2018`, `390_2017` |
 | 190 | `190_2025`, `190_2024`, `190_2023`, `190_2022`, `190` |
 | 347 | `347_e25` (desde 2025), `347` |
 | 202 | `202_e25` (desde 2025), `202_e23` (desde 2023), `202_e17v48` |
-| 130 | `130_e15v12` (desde el 2T de 2024), `130_e15v11` |
+| 130 | `130_e15v12_2027` (desde 2027), `130_e15v12_2026_4T` (4T de 2026), `130_e15v12` (del 2T de 2024 al 3T de 2026), `130_e15v11` |
 | 111, 115, 180, 349 | `111`, `115`, `180`, `349` |
 
-<!-- review: tabla derivada de TAX_DEFINITION_VERSIONS en packages/model/src/model/taxes/definitions/index.ts; verificado 2026-10-26 -->
+Las variantes del Modelo 130 del cuarto trimestre de 2026 y de 2027 usan el mismo
+formato de fichero de presentación que `130_e15v12`. Cambia el cálculo, no el
+conjunto de casillas. Las respuestas del formulario no se devuelven en `boxes`.
+Si guardaste el Modelo 130 del cuarto trimestre de 2026 con el cálculo del 5%,
+el importe no se actualiza al consultar la API. Aunque `formVersion` indique
+`130_e15v12_2026_4T`, el importe guardado se mantiene hasta que regeneres el
+modelo en la aplicación.
+
+<!-- review: tabla derivada de TAX_DEFINITION_VERSIONS en packages/model/src/model/taxes/definitions/index.ts; verificado 2026-12-30 -->
 
 ## Operaciones
 
