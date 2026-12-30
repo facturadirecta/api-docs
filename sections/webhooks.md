@@ -9,8 +9,12 @@ status: draft
 
 Los webhooks notifican en tiempo real cuando ocurren cambios en los
 recursos de tu empresa. En vez de hacer polling, configuras una URL
-HTTPS y FacturaDirecta envía una petición `POST` con el detalle del
+HTTPS pública y FacturaDirecta envía una petición `POST` con el detalle del
 cambio cada vez que se produce un evento al que estás suscrito.
+
+La URL debe resolver exclusivamente a direcciones IP públicas. Configura
+siempre la URL final del receptor: FacturaDirecta no sigue redirecciones y
+cualquier respuesta `3xx` cuenta como un fallo de entrega.
 
 Esta página es la **referencia técnica** para desarrolladores: payloads, firma,
 eventos, endpoints de API y reintentos. Si lo que necesitas es crear o gestionar
@@ -218,7 +222,7 @@ inicial de suscripciones.
 **Parámetros del body:**
 
 - `name` (obligatorio) — nombre descriptivo del endpoint.
-- `url` (obligatorio) — URL HTTPS de destino.
+- `url` (obligatorio) — URL HTTPS final que resuelva exclusivamente a direcciones IP públicas. No se siguen redirecciones.
 - `events` (obligatorio) — array de tipos de evento del [catálogo](#catálogo-de-eventos).
 
 **Respuesta:** `{ content: <endpoint>, signing_secret: "whsec_<hex>" }`.
